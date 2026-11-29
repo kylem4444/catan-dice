@@ -1,15 +1,22 @@
 package com.kyle.catandice.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,10 +24,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,6 +46,9 @@ import com.kyle.catandice.leaderboard
 import com.kyle.catandice.rollDistribution
 import java.text.DateFormat
 import java.util.Date
+
+private const val SECTION_HISTORY = 0
+private const val SECTION_BOARD = 1
 
 @Composable
 fun GamesScreen(
@@ -46,43 +63,135 @@ fun GamesScreen(
         SavedGameDetail(game = open, onClose = onClose, modifier = modifier)
         return
     }
-    if (games.isEmpty()) {
-        Column(
-            modifier
-                .fillMaxSize()
-                .padding(top = 48.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("No saved games", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "End a game to keep its rolls, the time from the first roll to the last, notes, and the winner.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    var section by rememberSaveable { mutableIntStateOf(SECTION_HISTORY) }
+    Column(modifier.fillMaxSize()) {
+        SectionSwitch(section = section, onSelect = { section = it })
+        Spacer(Modifier.height(16.dp))
+        when (section) {
+            SECTION_BOARD -> LeaderboardPage(games, Modifier.weight(1f).fillMaxWidth())
+            else -> HistoryPage(games, onOpen, Modifier.weight(1f).fillMaxWidth())
         }
+    }
+}
+
+@Composable
+private fun SectionSwitch(section: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf("History" to "tab_history", "Leaderboard" to "tab_leaderboard")
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+            .padding(4.dp),
+    ) {
+        val pill = maxWidth / labels.size
+        val offset by animateDpAsState(
+            targetValue = pill * section.coerceIn(0, labels.lastIndex),
+            animationSpec = tween(220),
+            label = "games-section",
+        )
+        Box(
+            Modifier
+                .offset(x = offset)
+                .width(pill)
+                .fillMaxHeight()
+                .shadow(2.dp, RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)),
+        )
+        Row(Modifier.fillMaxSize()) {
+            labels.forEachIndexed { index, (label, tag) ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelect(index) }
+                        .testTag(tag)
+                        .semantics { selected = section == index },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (section == index) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryPage(
+    games: List<SavedGame>,
+    onOpen: (Long) -> Unit,
+    modifier: Modifier,
+) {
+    if (games.isEmpty()) {
+        EmptyCopy(
+            title = "No games yet",
+            body = "End a game and it is kept here. Open it any time to see the rolls, the chart, the time, the notes, and the winner.",
+            modifier = modifier,
+        )
         return
     }
-    val board = leaderboard(games)
     Column(
         modifier
-            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp),
     ) {
-        Text("Leaderboard", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        board.forEach { row ->
-            LeaderRow(row)
-            Spacer(Modifier.height(8.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Past games", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
+        Text(
+            if (games.size == 1) "1 saved game" else "${games.size} saved games",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
         games.forEach { game ->
             GameCard(game = game, onClick = { onOpen(game.id) })
             Spacer(Modifier.height(10.dp))
         }
+    }
+}
+
+@Composable
+private fun LeaderboardPage(games: List<SavedGame>, modifier: Modifier) {
+    val board = leaderboard(games)
+    if (board.isEmpty()) {
+        EmptyCopy(
+            title = "No wins yet",
+            body = "Save a game and choose a winner. Wins and games played collect here.",
+            modifier = modifier,
+        )
+        return
+    }
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 16.dp),
+    ) {
+        board.forEach { row ->
+            LeaderRow(row)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun EmptyCopy(title: String, body: String, modifier: Modifier) {
+    Column(modifier.padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -130,11 +239,19 @@ private fun GameCard(game: SavedGame, onClick: () -> Unit) {
             .testTag("game_${game.id}")
             .padding(16.dp),
     ) {
-        Text(
-            formatWhen(game.endedAtMillis),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                formatWhen(game.endedAtMillis),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "Stats",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             game.winnerName?.let { "Winner · $it" } ?: "No winner",
@@ -165,9 +282,13 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
             .verticalScroll(rememberScrollState()),
     ) {
         TextButton(onClick = onClose, modifier = Modifier.testTag("close_game")) {
-            Text("Back")
+            Text("History")
         }
-        Text(formatWhen(game.endedAtMillis), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            formatWhen(game.endedAtMillis),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             game.winnerName ?: "No winner",
             fontFamily = FrauncesFamily,
@@ -179,6 +300,11 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            "First roll to the last roll.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (game.playerNames.isNotEmpty()) {
             Text(
                 game.playerNames.joinToString("  ·  "),
@@ -187,21 +313,106 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
             )
         }
         if (game.notes.isNotBlank()) {
-            Text(game.notes, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                "Notes",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(game.notes, style = MaterialTheme.typography.bodyLarge)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
+        Text("Distribution", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(6.dp))
         if (game.rolls.isEmpty()) {
-            Text("No rolls were saved with this game.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "No rolls were saved with this game.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             Text(
-                "Pale bars are the fair count for that game.",
+                "Filled bars are this game. Pale bars are fair dice: rolls × that total’s share of 36.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
             DistributionChart(rollDistribution(game.rolls))
+            Spacer(Modifier.height(28.dp))
+            Text("Every roll", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            game.rolls.forEachIndexed { index, roll ->
+                SavedRollRow(
+                    number = index + 1,
+                    player = game.nameFor(roll.playerId),
+                    first = roll.first,
+                    second = roll.second,
+                    total = roll.total,
+                )
+                if (index < game.rolls.lastIndex) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SavedRollRow(
+    number: Int,
+    player: String?,
+    first: Int,
+    second: Int,
+    total: Int,
+) {
+    val robber = total == 7
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(46.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            number.toString(),
+            modifier = Modifier.width(32.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (player != null) {
+            Text(
+                player,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 110.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            "$first  +  $second",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        if (robber) {
+            Text(
+                "Robber",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
+        Text(
+            total.toString(),
+            fontFamily = FrauncesFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 22.sp,
+            color = if (robber) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

@@ -42,7 +42,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             id = endedAt,
             endedAtMillis = endedAt,
             durationMillis = recordedDuration(current.rolls),
-            playerNames = current.seats.map { it.name },
+            seats = current.seats.map { SavedSeat(it.id, it.name) },
             winnerName = winner?.trim()?.ifEmpty { null },
             notes = notes.trim(),
             rolls = current.rolls,

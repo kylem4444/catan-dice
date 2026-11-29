@@ -151,7 +151,7 @@ class TableTest {
                 id = 2,
                 endedAtMillis = start + 10,
                 durationMillis = 90_000,
-                playerNames = listOf("Alice", "Bob"),
+                seats = listOf(SavedSeat(1, "Alice"), SavedSeat(2, "Bob")),
                 winnerName = "Alice",
                 notes = "Long road",
                 rolls = listOf(DieRoll(6, 1, start, 1L)),
@@ -160,15 +160,29 @@ class TableTest {
                 id = 1,
                 endedAtMillis = start,
                 durationMillis = 0,
-                playerNames = listOf("bob", "Cara"),
+                seats = listOf(SavedSeat(2, "bob"), SavedSeat(3, "Cara")),
                 winnerName = null,
                 notes = "",
                 rolls = emptyList(),
             ),
         )
         assertEquals(games, ArchiveCodec.decode(ArchiveCodec.encode(games)))
+        assertEquals("Alice", games[0].nameFor(1L))
         assertEquals(emptyList<SavedGame>(), ArchiveCodec.decode(""))
         assertEquals(emptyList<SavedGame>(), ArchiveCodec.decode("bad"))
+
+        val older = listOf(
+            "9",
+            start.toString(),
+            "50",
+            "Alice",
+            "note",
+            "Alice\u001dBob",
+            "3,4,$start,1",
+        ).joinToString("\u001f")
+        val loaded = ArchiveCodec.decode(older).single()
+        assertEquals(listOf("Alice", "Bob"), loaded.playerNames)
+        assertNull(loaded.nameFor(1L))
 
         val board = leaderboard(games)
         assertEquals(listOf("Alice", "Bob", "Cara"), board.map { it.name })

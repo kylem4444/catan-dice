@@ -1,15 +1,26 @@
 package com.kyle.catandice
 
+/** A player as they were seated when the game was saved. */
+data class SavedSeat(
+    val id: Long,
+    val name: String,
+)
+
 /** One finished game. Dice time is the first roll to the last roll. */
 data class SavedGame(
     val id: Long,
     val endedAtMillis: Long,
     val durationMillis: Long,
-    val playerNames: List<String>,
+    val seats: List<SavedSeat>,
     val winnerName: String?,
     val notes: String,
     val rolls: List<DieRoll>,
-)
+) {
+    val playerNames: List<String> get() = seats.map { it.name }
+
+    fun nameFor(playerId: Long?): String? =
+        playerId?.let { id -> seats.firstOrNull { it.id == id && id != 0L }?.name }
+}
 
 data class LeaderboardRow(
     val name: String,
@@ -51,6 +62,7 @@ private fun String.boardKey(): String = trim().lowercase()
 private const val RECORD = "\u001e"
 private const val FIELD = "\u001f"
 private const val NAME = "\u001d"
+private const val PAIR = "\u001c"
 
 object ArchiveCodec {
     fun encode(games: List<SavedGame>): String =
@@ -61,7 +73,9 @@ object ArchiveCodec {
                 game.durationMillis.toString(),
                 game.winnerName.orEmpty().flat(),
                 game.notes.flat(),
-                game.playerNames.joinToString(NAME) { it.flat() },
+                game.seats.joinToString(NAME) { seat ->
+                    "${seat.id}$PAIR${seat.name.flat()}"
+                },
                 game.rolls.joinToString(";") { roll ->
                     "${roll.first},${roll.second},${roll.atMillis},${roll.playerId ?: "-"}"
                 },
@@ -80,7 +94,19 @@ object ArchiveCodec {
             val duration = fields[2].toLongOrNull() ?: return emptyList()
             val winner = fields[3].ifEmpty { null }
             val notes = fields[4]
-            val names = if (fields[5].isEmpty()) emptyList() else fields[5].split(NAME)
+            val names = if (fields[5].isEmpty()) {
+                emptyList()
+            } else {
+                fields[5].split(NAME).map { token ->
+                    val pair = token.split(PAIR, limit = 2)
+                    val id = pair.getOrNull(0)?.toLongOrNull()
+                    if (pair.size == 2 && id != null) {
+                        SavedSeat(id, pair[1])
+                    } else {
+                        SavedSeat(0L, token)
+                    }
+                }
+            }
             val rolls = ArrayList<DieRoll>()
             if (fields[6].isNotEmpty()) {
                 for (token in fields[6].split(';')) {
@@ -98,7 +124,7 @@ object ArchiveCodec {
                 id = id,
                 endedAtMillis = ended,
                 durationMillis = duration.coerceAtLeast(0L),
-                playerNames = names,
+                seats = names,
                 winnerName = winner,
                 notes = notes,
                 rolls = rolls,

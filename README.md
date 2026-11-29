@@ -20,7 +20,7 @@ The signed APK in this repository is the release build.
 - The header clock runs from the first roll. The time saved with a finished game is only the span from the first roll to the last roll.
 - **Totals** charts 2 through 12 for this game. Filled bars are what you rolled. Pale bars are the fair count: rolls × that total’s share of 36 (7 is 6/36, 2 and 12 are 1/36).
 - **Undo** removes the last roll and gives the turn back.
-- **End game** saves the rolls, that dice time, notes, and the winner, then starts the next game with the same seating. The **Games** tab keeps the leaderboard and every saved game.
+- **End game** saves the rolls, that dice time, notes, and the winner, then starts the next game with the same seating. **Games** has a leaderboard and a history. Open any saved game to see its chart, every roll, the time, the notes, and the winner.
 - The current game is restored when you reopen the app.
 
 ## Fair dice
