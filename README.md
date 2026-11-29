@@ -21,7 +21,8 @@ The signed APK in this repository is the release build.
 - **Totals** charts 2 through 12 for this game. Filled bars are what you rolled. Pale bars are the fair count: rolls × that total’s share of 36 (7 is 6/36, 2 and 12 are 1/36).
 - **Undo** removes the last roll and gives the turn back.
 - **End game** saves the rolls, that dice time, notes, and the winner, then starts the next game with the same seating. **Games** has **History** and **Leaderboard**. Open a saved game for its chart, every roll, the time, the notes, and the winner. Delete is at the bottom of that screen, after a confirmation. The board shows wins, games played, and the percent of games won.
-- Tap the dice to roll. The name pills under the tabs show whose turn it is. **Edit** changes the order. A new name is selected, so typing replaces “Player 1”. **Next player** adds the next seat.
+- Tap the dice to roll. **Undo** asks before it removes the last roll. The name pills keep the current player first, then the people who follow, so a long table still shows who is up. **Edit** changes the order.
+- On **Finish this game**, **Add pictures** saves photos with that game. They show again when you open it from History.
 - The current game is restored when you reopen the app.
 
 ## Fair dice

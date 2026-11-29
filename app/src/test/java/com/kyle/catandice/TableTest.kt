@@ -168,6 +168,9 @@ class TableTest {
         )
         assertEquals(games, ArchiveCodec.decode(ArchiveCodec.encode(games)))
         assertEquals("Alice", games[0].nameFor(1L))
+        assertTrue(games[0].photoPaths.isEmpty())
+        val withPhotos = games[0].copy(photoPaths = listOf("2/0.jpg", "2/1.jpg"))
+        assertEquals(withPhotos, ArchiveCodec.decode(ArchiveCodec.encode(listOf(withPhotos))).single())
         assertEquals(emptyList<SavedGame>(), ArchiveCodec.decode(""))
         assertEquals(emptyList<SavedGame>(), ArchiveCodec.decode("bad"))
 
@@ -194,6 +197,14 @@ class TableTest {
         assertEquals(null, winRatePercent(0, 0))
         assertEquals("50%", formatWinRate(1, 2))
         assertEquals("—", formatWinRate(0, 0))
+    }
+
+    @Test
+    fun turnPillsStartWithWhoeverIsUp() {
+        val seats = listOf(Seat(1, "A"), Seat(2, "B"), Seat(3, "C"), Seat(4, "D"), Seat(5, "E"), Seat(6, "F"))
+        val state = GameState(seats = seats, activeSeat = 4, turnClaimed = true)
+        assertEquals(listOf("E", "F", "A", "B", "C", "D"), state.seatsInTurnOrder().map { it.name })
+        assertEquals(listOf("A", "B", "C", "D", "E", "F"), state.copy(activeSeat = 0).seatsInTurnOrder().map { it.name })
     }
 
     private fun seated(time: () -> Long): GameController {

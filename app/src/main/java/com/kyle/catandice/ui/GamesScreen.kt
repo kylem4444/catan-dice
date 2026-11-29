@@ -4,10 +4,13 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyle.catandice.LeaderboardRow
 import com.kyle.catandice.SavedGame
+import java.io.File
 import com.kyle.catandice.formatDuration
 import com.kyle.catandice.formatWinRate
 import com.kyle.catandice.leaderboard
@@ -62,11 +66,18 @@ fun GamesScreen(
     onOpen: (Long) -> Unit,
     onClose: () -> Unit,
     onDelete: (Long) -> Unit,
+    resolvePhoto: (String) -> File,
     modifier: Modifier = Modifier,
 ) {
     val open = games.firstOrNull { it.id == openGameId }
     if (open != null) {
-        SavedGameDetail(game = open, onClose = onClose, onDelete = { onDelete(open.id) }, modifier = modifier)
+        SavedGameDetail(
+            game = open,
+            onClose = onClose,
+            onDelete = { onDelete(open.id) },
+            resolvePhoto = resolvePhoto,
+            modifier = modifier,
+        )
         return
     }
     var section by rememberSaveable { mutableIntStateOf(SECTION_HISTORY) }
@@ -317,6 +328,7 @@ private fun SavedGameDetail(
     game: SavedGame,
     onClose: () -> Unit,
     onDelete: () -> Unit,
+    resolvePhoto: (String) -> File,
     modifier: Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -358,6 +370,27 @@ private fun SavedGameDetail(
                 color = ink,
                 modifier = Modifier.padding(top = 8.dp),
             )
+        }
+        if (game.photoPaths.isNotEmpty()) {
+            Text(
+                "Pictures",
+                style = MaterialTheme.typography.titleMedium,
+                color = ink,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                game.photoPaths.forEach { path ->
+                    PhotoThumb(
+                        source = resolvePhoto(path),
+                        contentDescription = "Picture from this game",
+                        modifier = Modifier.size(140.dp),
+                    )
+                }
+            }
         }
         if (game.notes.isNotBlank()) {
             Text(

@@ -1,10 +1,16 @@
 package com.kyle.catandice
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = GameRepository(app)
@@ -33,27 +39,39 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
-    /** Keeps the rolls, the first-to-last duration, notes, and the winner, then clears the table dice. */
-    fun finishGame(winner: String?, notes: String): SavedGame? {
+    /** Keeps the rolls, the first-to-last duration, notes, pictures, and the winner, then clears the table dice. */
+    fun finishGame(winner: String?, notes: String, photoUris: List<Uri> = emptyList()) {
         val current = controller.state
-        if (current.rolls.isEmpty()) return null
+        if (current.rolls.isEmpty()) return
         val endedAt = System.currentTimeMillis()
-        val saved = SavedGame(
-            id = endedAt,
-            endedAtMillis = endedAt,
-            durationMillis = recordedDuration(current.rolls),
-            seats = current.seats.map { SavedSeat(it.id, it.name) },
-            winnerName = winner?.trim()?.ifEmpty { null },
-            notes = notes.trim(),
-            rolls = current.rolls,
-        )
-        val games = listOf(saved) + _archive.value
-        _archive.value = games
-        repository.saveArchive(games)
+        val seats = current.seats.map { SavedSeat(it.id, it.name) }
+        val rolls = current.rolls
+        val duration = recordedDuration(rolls)
+        val cleanWinner = winner?.trim()?.ifEmpty { null }
+        val cleanNotes = notes.trim()
         controller.clearRolls()
         publish()
-        return saved
+        viewModelScope.launch(Dispatchers.IO) {
+            val photos = repository.importPhotos(endedAt, photoUris)
+            val saved = SavedGame(
+                id = endedAt,
+                endedAtMillis = endedAt,
+                durationMillis = duration,
+                seats = seats,
+                winnerName = cleanWinner,
+                notes = cleanNotes,
+                rolls = rolls,
+                photoPaths = photos,
+            )
+            withContext(Dispatchers.Main) {
+                val games = listOf(saved) + _archive.value
+                _archive.value = games
+                repository.saveArchive(games)
+            }
+        }
     }
+
+    fun photoFile(relative: String): File = repository.photoFile(relative)
 
     fun discardGame() {
         if (controller.state.rolls.isEmpty()) return
@@ -62,10 +80,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteGame(id: Long) {
-        val games = _archive.value.filterNot { it.id == id }
-        if (games.size == _archive.value.size) return
-        _archive.value = games
-        repository.saveArchive(games)
+        val removed = _archive.value.firstOrNull { it.id == id } ?: return
+        _archive.value = _archive.value.filterNot { it.id == id }
+        repository.saveArchive(_archive.value)
+        repository.deletePhotos(removed.photoPaths)
     }
 
     private fun publish() {

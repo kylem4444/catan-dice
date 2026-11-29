@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -70,6 +71,7 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
     var page by rememberSaveable { mutableIntStateOf(PAGE_ROLL) }
     var editingPlayers by rememberSaveable { mutableStateOf(false) }
     var endingGame by rememberSaveable { mutableStateOf(false) }
+    var confirmUndo by rememberSaveable { mutableStateOf(false) }
     var openGameId by rememberSaveable { mutableLongStateOf(-1L) }
     val clockRunning = state.rolls.any { it.atMillis.isRecordedClock() }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -132,7 +134,7 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                         when (target) {
                             PAGE_TOTALS -> DistributionScreen(
                                 state = state,
-                                onUndo = viewModel::undo,
+                                onUndo = { confirmUndo = true },
                                 modifier = Modifier.fillMaxSize(),
                             )
                             PAGE_GAMES -> GamesScreen(
@@ -144,13 +146,14 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                                     viewModel.deleteGame(id)
                                     openGameId = -1L
                                 },
+                                resolvePhoto = viewModel::photoFile,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             else -> RollScreen(
                                 state = state,
                                 nonce = nonce,
                                 onRoll = viewModel::roll,
-                                onUndo = viewModel::undo,
+                                onUndo = { confirmUndo = true },
                                 onEditPlayers = { editingPlayers = true },
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -174,8 +177,8 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                 state = state,
                 now = now,
                 onDismiss = { endingGame = false },
-                onSave = { winner, notes ->
-                    viewModel.finishGame(winner, notes)
+                onSave = { winner, notes, photos ->
+                    viewModel.finishGame(winner, notes, photos)
                     endingGame = false
                     page = PAGE_GAMES
                     openGameId = -1L
@@ -184,6 +187,36 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                     viewModel.discardGame()
                     endingGame = false
                     page = PAGE_ROLL
+                },
+            )
+        }
+        if (confirmUndo) {
+            AlertDialog(
+                onDismissRequest = { confirmUndo = false },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = {
+                    Text("Undo the last roll?", color = MaterialTheme.colorScheme.onSurface)
+                },
+                text = {
+                    Text(
+                        "This takes back the last roll and returns the turn.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.undo()
+                            confirmUndo = false
+                        },
+                        modifier = Modifier.testTag("confirm_undo"),
+                    ) {
+                        Text("Undo")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmUndo = false }) { Text("Cancel") }
                 },
             )
         }

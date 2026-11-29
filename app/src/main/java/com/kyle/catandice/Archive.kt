@@ -17,6 +17,7 @@ data class SavedGame(
     val winnerName: String?,
     val notes: String,
     val rolls: List<DieRoll>,
+    val photoPaths: List<String> = emptyList(),
 ) {
     val playerNames: List<String> get() = seats.map { it.name }
 
@@ -90,6 +91,7 @@ object ArchiveCodec {
                 game.rolls.joinToString(";") { roll ->
                     "${roll.first},${roll.second},${roll.atMillis},${roll.playerId ?: "-"}"
                 },
+                game.photoPaths.joinToString(NAME) { it.flat() },
             ).joinToString(FIELD)
         }
 
@@ -99,7 +101,7 @@ object ArchiveCodec {
         for (record in raw.split(RECORD)) {
             if (record.isEmpty()) continue
             val fields = record.split(FIELD)
-            if (fields.size != 7) return emptyList()
+            if (fields.size != 7 && fields.size != 8) return emptyList()
             val id = fields[0].toLongOrNull() ?: return emptyList()
             val ended = fields[1].toLongOrNull() ?: return emptyList()
             val duration = fields[2].toLongOrNull() ?: return emptyList()
@@ -131,6 +133,11 @@ object ArchiveCodec {
                     rolls += DieRoll(first, second, at, player)
                 }
             }
+            val photos = if (fields.size < 8 || fields[7].isEmpty()) {
+                emptyList()
+            } else {
+                fields[7].split(NAME).filter { it.isNotEmpty() && !it.contains("..") }
+            }
             games += SavedGame(
                 id = id,
                 endedAtMillis = ended,
@@ -139,6 +146,7 @@ object ArchiveCodec {
                 winnerName = winner,
                 notes = notes,
                 rolls = rolls,
+                photoPaths = photos,
             )
         }
         return games

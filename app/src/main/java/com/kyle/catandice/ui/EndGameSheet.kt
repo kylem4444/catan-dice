@@ -1,7 +1,12 @@
 package com.kyle.catandice.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,7 +55,7 @@ fun EndGameSheet(
     state: GameState,
     now: Long,
     onDismiss: () -> Unit,
-    onSave: (winner: String?, notes: String) -> Unit,
+    onSave: (winner: String?, notes: String, photos: List<Uri>) -> Unit,
     onDiscard: () -> Unit,
 ) {
     var notes by remember { mutableStateOf("") }
@@ -56,6 +63,12 @@ fun EndGameSheet(
     var noWinner by remember { mutableStateOf(false) }
     var typedWinner by remember { mutableStateOf("") }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    val pickPhotos = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8),
+    ) { picked ->
+        photos = (photos + picked).distinct().take(8)
+    }
     val diceTime = recordedDuration(state.rolls)
     val tableTime = elapsedSinceFirstRoll(state.rolls, now)
 
@@ -172,9 +185,47 @@ fun EndGameSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("game_notes"),
-                    label = { Text("Notes") },
+                    label = { Text("Notes", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     minLines = 3,
                 )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Pictures",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (photos.isNotEmpty()) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        photos.forEach { uri ->
+                            Box {
+                                PhotoThumb(
+                                    source = uri,
+                                    contentDescription = "Picture to save with this game",
+                                    modifier = Modifier.size(88.dp),
+                                )
+                                TextButton(
+                                    onClick = { photos = photos.filterNot { it == uri } },
+                                    modifier = Modifier.align(Alignment.TopEnd),
+                                ) {
+                                    Text("Remove", color = MaterialTheme.colorScheme.onPrimary)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                TextButton(
+                    onClick = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    enabled = photos.size < 8,
+                    modifier = Modifier.testTag("add_pictures"),
+                ) {
+                    Text(if (photos.isEmpty()) "Add pictures" else "Add more pictures")
+                }
                 Spacer(Modifier.height(8.dp))
             }
             Button(
@@ -184,7 +235,7 @@ fun EndGameSheet(
                         noWinner -> null
                         else -> state.seats.firstOrNull { it.id == winnerId }?.name
                     }
-                    onSave(winner, notes)
+                    onSave(winner, notes, photos)
                 },
                 modifier = Modifier
                     .fillMaxWidth()

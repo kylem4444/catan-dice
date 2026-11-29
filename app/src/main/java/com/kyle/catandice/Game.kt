@@ -25,6 +25,13 @@ data class GameState(
 
 fun GameState.currentSeat(): Seat? = seats.getOrNull(activeSeat)
 
+/** Current player first, then the rest of the table in turn order. */
+fun GameState.seatsInTurnOrder(): List<Seat> {
+    if (seats.isEmpty()) return emptyList()
+    val start = activeSeat.coerceIn(0, seats.lastIndex)
+    return seats.drop(start) + seats.take(start)
+}
+
 /** Who rolls on the next tap. Null when the person on screen has not rolled yet. */
 fun GameState.nextSeat(): Seat? {
     if (seats.size < 2 || !turnClaimed) return null

@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,7 +38,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +57,7 @@ import com.kyle.catandice.DieRoll
 import com.kyle.catandice.GameState
 import com.kyle.catandice.Seat
 import com.kyle.catandice.currentSeat
+import com.kyle.catandice.seatsInTurnOrder
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
@@ -249,12 +257,19 @@ private fun TurnBanner(state: GameState, onEditPlayers: () -> Unit) {
         }
         return
     }
+    val order = state.seatsInTurnOrder()
+    val rowState = rememberLazyListState()
+    LaunchedEffect(seat.id) { rowState.scrollToItem(0) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(
-            modifier = Modifier.weight(1f),
+            state = rowState,
+            modifier = Modifier
+                .weight(1f)
+                .fadeIntoEdit(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(end = 8.dp),
         ) {
-            items(state.seats, key = { it.id }) { person ->
+            items(order, key = { it.id }) { person ->
                 val selected = person.id == seat.id
                 SeatChip(
                     seat = person,
@@ -279,6 +294,24 @@ private fun TurnBanner(state: GameState, onEditPlayers: () -> Unit) {
         }
     }
 }
+
+private fun Modifier.fadeIntoEdit(): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade = 36.dp.toPx()
+            if (size.width <= fade) return@drawWithContent
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0f to Color.Black,
+                        ((size.width - fade) / size.width).coerceIn(0f, 1f) to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
 
 @Composable
 private fun SeatChip(seat: Seat, selected: Boolean, modifier: Modifier = Modifier) {
