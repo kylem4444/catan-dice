@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,12 +39,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyle.catandice.LeaderboardRow
 import com.kyle.catandice.SavedGame
 import com.kyle.catandice.formatDuration
+import com.kyle.catandice.formatWinRate
 import com.kyle.catandice.leaderboard
 import com.kyle.catandice.rollDistribution
 import java.text.DateFormat
@@ -56,11 +61,12 @@ fun GamesScreen(
     openGameId: Long,
     onOpen: (Long) -> Unit,
     onClose: () -> Unit,
+    onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val open = games.firstOrNull { it.id == openGameId }
     if (open != null) {
-        SavedGameDetail(game = open, onClose = onClose, modifier = modifier)
+        SavedGameDetail(game = open, onClose = onClose, onDelete = { onDelete(open.id) }, modifier = modifier)
         return
     }
     var section by rememberSaveable { mutableIntStateOf(SECTION_HISTORY) }
@@ -175,6 +181,16 @@ private fun LeaderboardPage(games: List<SavedGame>, modifier: Modifier) {
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp),
     ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+        ) {
+            Spacer(Modifier.weight(1f))
+            BoardHeading("Wins")
+            BoardHeading("Games")
+            BoardHeading("Rate")
+        }
         board.forEach { row ->
             LeaderRow(row)
             Spacer(Modifier.height(8.dp))
@@ -183,9 +199,24 @@ private fun LeaderboardPage(games: List<SavedGame>, modifier: Modifier) {
 }
 
 @Composable
+private fun BoardHeading(label: String) {
+    Text(
+        label,
+        modifier = Modifier.width(56.dp),
+        textAlign = TextAlign.End,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 private fun EmptyCopy(title: String, body: String, modifier: Modifier) {
     Column(modifier.padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             body,
@@ -193,6 +224,20 @@ private fun EmptyCopy(title: String, body: String, modifier: Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+private fun BoardValue(value: String, emphasize: Boolean = false) {
+    Text(
+        value,
+        modifier = Modifier.width(56.dp),
+        textAlign = TextAlign.End,
+        fontFamily = if (emphasize) FrauncesFamily else JakartaFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = if (emphasize) 18.sp else 16.sp,
+        color = if (emphasize) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -208,23 +253,14 @@ private fun LeaderRow(row: LeaderboardRow) {
         Text(
             row.name,
             style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            if (row.wins == 1) "1 win" else "${row.wins} wins",
-            fontFamily = FrauncesFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 18.sp,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            if (row.games == 1) "1 game" else "${row.games} games",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        BoardValue(row.wins.toString())
+        BoardValue(row.games.toString())
+        BoardValue(formatWinRate(row.wins, row.games), emphasize = true)
     }
 }
 
@@ -256,6 +292,7 @@ private fun GameCard(game: SavedGame, onClick: () -> Unit) {
         Text(
             game.winnerName?.let { "Winner · $it" } ?: "No winner",
             style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             "${formatDuration(game.durationMillis)} · ${rollCount(game.rolls.size)}",
@@ -266,6 +303,7 @@ private fun GameCard(game: SavedGame, onClick: () -> Unit) {
             Text(
                 game.notes,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp),
@@ -275,7 +313,14 @@ private fun GameCard(game: SavedGame, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modifier) {
+private fun SavedGameDetail(
+    game: SavedGame,
+    onClose: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier,
+) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    val ink = MaterialTheme.colorScheme.onSurface
     Column(
         modifier
             .fillMaxSize()
@@ -294,6 +339,7 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
             fontFamily = FrauncesFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 36.sp,
+            color = ink,
         )
         Text(
             "${formatDuration(game.durationMillis)} · ${rollCount(game.rolls.size)}",
@@ -309,6 +355,7 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
             Text(
                 game.playerNames.joinToString("  ·  "),
                 style = MaterialTheme.typography.bodyMedium,
+                color = ink,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -316,12 +363,13 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
             Text(
                 "Notes",
                 style = MaterialTheme.typography.titleMedium,
+                color = ink,
                 modifier = Modifier.padding(top = 16.dp),
             )
-            Text(game.notes, style = MaterialTheme.typography.bodyLarge)
+            Text(game.notes, style = MaterialTheme.typography.bodyLarge, color = ink)
         }
         Spacer(Modifier.height(22.dp))
-        Text("Distribution", style = MaterialTheme.typography.titleMedium)
+        Text("Distribution", style = MaterialTheme.typography.titleMedium, color = ink)
         Spacer(Modifier.height(6.dp))
         if (game.rolls.isEmpty()) {
             Text(
@@ -337,7 +385,7 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
             Spacer(Modifier.height(12.dp))
             DistributionChart(rollDistribution(game.rolls))
             Spacer(Modifier.height(28.dp))
-            Text("Every roll", style = MaterialTheme.typography.titleMedium)
+            Text("Every roll", style = MaterialTheme.typography.titleMedium, color = ink)
             Spacer(Modifier.height(4.dp))
             game.rolls.forEachIndexed { index, roll ->
                 SavedRollRow(
@@ -357,7 +405,39 @@ private fun SavedGameDetail(game: SavedGame, onClose: () -> Unit, modifier: Modi
                 }
             }
         }
+        Spacer(Modifier.height(28.dp))
+        TextButton(
+            onClick = { confirmDelete = true },
+            modifier = Modifier.testTag("delete_game"),
+        ) {
+            Text("Delete game", color = MaterialTheme.colorScheme.tertiary)
+        }
         Spacer(Modifier.height(24.dp))
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete this game?", color = ink) },
+            text = {
+                Text(
+                    "This removes it from history and from the leaderboard.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag("confirm_delete"),
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.tertiary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -396,6 +476,7 @@ private fun SavedRollRow(
         Text(
             "$first  +  $second",
             style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (robber) {

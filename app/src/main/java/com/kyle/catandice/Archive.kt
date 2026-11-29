@@ -1,5 +1,7 @@
 package com.kyle.catandice
 
+import kotlin.math.roundToInt
+
 /** A player as they were seated when the game was saved. */
 data class SavedSeat(
     val id: Long,
@@ -27,6 +29,15 @@ data class LeaderboardRow(
     val wins: Int,
     val games: Int,
 )
+
+/** Whole-number percent of games won. Null when the player has no games. */
+fun winRatePercent(wins: Int, games: Int): Int? {
+    if (games <= 0) return null
+    return ((wins * 100.0) / games).roundToInt().coerceIn(0, 100)
+}
+
+fun formatWinRate(wins: Int, games: Int): String =
+    winRatePercent(wins, games)?.let { "$it%" } ?: "—"
 
 fun leaderboard(games: List<SavedGame>): List<LeaderboardRow> {
     data class Acc(var name: String, var wins: Int = 0, var games: Int = 0)

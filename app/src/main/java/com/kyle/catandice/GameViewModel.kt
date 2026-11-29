@@ -61,6 +61,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
+    fun deleteGame(id: Long) {
+        val games = _archive.value.filterNot { it.id == id }
+        if (games.size == _archive.value.size) return
+        _archive.value = games
+        repository.saveArchive(games)
+    }
+
     private fun publish() {
         _state.value = controller.state
         _nonce.value = controller.animationNonce

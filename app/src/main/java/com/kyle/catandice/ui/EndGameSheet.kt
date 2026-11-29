@@ -22,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,8 +69,8 @@ fun EndGameSheet(
                 onClick = onDismiss,
             ),
     ) {
-        Column(
-            Modifier
+        Surface(
+            modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .fillMaxHeight(0.92f)
@@ -78,14 +79,17 @@ fun EndGameSheet(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                )
-                .background(
-                    MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                )
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                ),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
-            Text("Finish this game", style = MaterialTheme.typography.headlineMedium)
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)) {
+            Text(
+                "Finish this game",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Spacer(Modifier.height(12.dp))
             Column(
                 Modifier
@@ -118,7 +122,11 @@ fun EndGameSheet(
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Spacer(Modifier.height(18.dp))
-                Text("Winner", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Winner",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Spacer(Modifier.height(8.dp))
                 if (state.seats.isEmpty()) {
                     OutlinedTextField(
@@ -194,6 +202,7 @@ fun EndGameSheet(
             ) {
                 Text("Discard without saving", color = MaterialTheme.colorScheme.tertiary)
             }
+        }
         }
     }
 

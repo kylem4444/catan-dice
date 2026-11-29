@@ -100,6 +100,7 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
         CatanBackdrop()
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
@@ -139,6 +140,10 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                                 openGameId = openGameId,
                                 onOpen = { openGameId = it },
                                 onClose = { openGameId = -1L },
+                                onDelete = { id ->
+                                    viewModel.deleteGame(id)
+                                    openGameId = -1L
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                             else -> RollScreen(

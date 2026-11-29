@@ -188,6 +188,12 @@ class TableTest {
         assertEquals(listOf("Alice", "Bob", "Cara"), board.map { it.name })
         assertEquals(LeaderboardRow("Alice", wins = 1, games = 1), board[0])
         assertEquals(LeaderboardRow("Bob", wins = 0, games = 2), board[1])
+        assertEquals(100, winRatePercent(1, 1))
+        assertEquals(50, winRatePercent(1, 2))
+        assertEquals(0, winRatePercent(0, 4))
+        assertEquals(null, winRatePercent(0, 0))
+        assertEquals("50%", formatWinRate(1, 2))
+        assertEquals("—", formatWinRate(0, 0))
     }
 
     private fun seated(time: () -> Long): GameController {

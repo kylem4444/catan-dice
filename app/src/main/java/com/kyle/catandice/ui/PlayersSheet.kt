@@ -16,28 +16,45 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.kyle.catandice.GameState
 import com.kyle.catandice.MAX_SEATS
 import com.kyle.catandice.Seat
+
+private data class DraftSeat(
+    val id: Long,
+    val value: TextFieldValue,
+    val focus: FocusRequester,
+)
 
 @Composable
 fun PlayersSheet(
@@ -45,17 +62,58 @@ fun PlayersSheet(
     onDismiss: () -> Unit,
     onSave: (List<Seat>, Long) -> Unit,
 ) {
-    var draft by remember { mutableStateOf(state.seats) }
+    var draft by remember {
+        mutableStateOf(
+            state.seats.map { seat ->
+                DraftSeat(seat.id, TextFieldValue(seat.name), FocusRequester())
+            },
+        )
+    }
     var nextId by remember { mutableLongStateOf(state.nextSeatId) }
-    val scrim = remember { MutableInteractionSource() }
+    var pendingFocus by remember { mutableStateOf<Long?>(null) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val ink = MaterialTheme.colorScheme.onSurface
+
+    fun save() {
+        onSave(draft.map { Seat(it.id, it.value.text) }, nextId)
+    }
+
+    fun focusSeat(id: Long) {
+        pendingFocus = id
+    }
+
+    fun addPlayer() {
+        if (draft.size >= MAX_SEATS) return
+        val label = "Player ${draft.size + 1}"
+        val seat = DraftSeat(
+            id = nextId,
+            value = TextFieldValue(label, TextRange(0, label.length)),
+            focus = FocusRequester(),
+        )
+        nextId += 1
+        draft = draft + seat
+        pendingFocus = seat.id
+    }
+
+    LaunchedEffect(pendingFocus, draft.size) {
+        val id = pendingFocus ?: return@LaunchedEffect
+        val seat = draft.firstOrNull { it.id == id } ?: return@LaunchedEffect
+        seat.focus.requestFocus()
+        keyboard?.show()
+    }
+
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.38f))
-            .clickable(interactionSource = scrim, indication = null, onClick = onDismiss),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
     ) {
-        Column(
-            Modifier
+        Surface(
+            modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .fillMaxHeight(0.88f)
@@ -64,75 +122,99 @@ fun PlayersSheet(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                )
-                .background(
-                    MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                )
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                ),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = ink,
         ) {
-            Text("Table order", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "The top name rolls first. Change this whenever you know the order, including after the opening rolls.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (draft.isEmpty()) {
-                    Text(
-                        "No one is seated yet. Rolls still count toward the game.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                draft.forEachIndexed { index, seat ->
-                    SeatEditor(
-                        index = index,
-                        name = seat.name,
-                        canUp = index > 0,
-                        canDown = index < draft.lastIndex,
-                        onName = { value ->
-                            draft = draft.mapIndexed { i, item ->
-                                if (i == index) item.copy(name = value.take(24)) else item
-                            }
-                        },
-                        onUp = {
-                            draft = draft.toMutableList().also { it.add(index - 1, it.removeAt(index)) }
-                        },
-                        onDown = {
-                            draft = draft.toMutableList().also { it.add(index + 1, it.removeAt(index)) }
-                        },
-                        onRemove = { draft = draft.filterIndexed { i, _ -> i != index } },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = {
-                        if (draft.size >= MAX_SEATS) return@TextButton
-                        draft = draft + Seat(nextId, "Player ${draft.size + 1}")
-                        nextId += 1
-                    },
-                    enabled = draft.size < MAX_SEATS,
-                    modifier = Modifier.testTag("add_player"),
+            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)) {
+                Text(
+                    "Table order",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = ink,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "The top name rolls first. Type a name, then Next player, until the table is set.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Add player")
+                    if (draft.isEmpty()) {
+                        Text(
+                            "No one is seated yet. Rolls still count toward the game.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    draft.forEachIndexed { index, seat ->
+                        SeatEditor(
+                            index = index,
+                            value = seat.value,
+                            focus = seat.focus,
+                            canUp = index > 0,
+                            canDown = index < draft.lastIndex,
+                            isLast = index == draft.lastIndex,
+                            atCapacity = draft.size >= MAX_SEATS,
+                            onValue = { updated ->
+                                draft = draft.map { item ->
+                                    if (item.id == seat.id) {
+                                        item.copy(value = updated.copy(text = updated.text.take(24)))
+                                    } else {
+                                        item
+                                    }
+                                }
+                            },
+                            onSelectAll = {
+                                draft = draft.map { item ->
+                                    if (item.id == seat.id) {
+                                        item.copy(value = item.value.copy(selection = TextRange(0, item.value.text.length)))
+                                    } else {
+                                        item
+                                    }
+                                }
+                            },
+                            onNext = {
+                                if (index < draft.lastIndex) {
+                                    focusSeat(draft[index + 1].id)
+                                } else {
+                                    addPlayer()
+                                }
+                            },
+                            onDone = ::save,
+                            onUp = {
+                                draft = draft.toMutableList().also { it.add(index - 1, it.removeAt(index)) }
+                            },
+                            onDown = {
+                                draft = draft.toMutableList().also { it.add(index + 1, it.removeAt(index)) }
+                            },
+                            onRemove = { draft = draft.filter { it.id != seat.id } },
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                Button(
-                    onClick = { onSave(draft, nextId) },
-                    modifier = Modifier.testTag("save_players"),
-                ) {
-                    Text("Done")
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = ::addPlayer,
+                        enabled = draft.size < MAX_SEATS,
+                        modifier = Modifier.testTag("add_player"),
+                    ) {
+                        Text("Next player")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Button(
+                        onClick = ::save,
+                        modifier = Modifier.testTag("save_players"),
+                    ) {
+                        Text("Done")
+                    }
                 }
             }
         }
@@ -142,24 +224,48 @@ fun PlayersSheet(
 @Composable
 private fun SeatEditor(
     index: Int,
-    name: String,
+    value: TextFieldValue,
+    focus: FocusRequester,
     canUp: Boolean,
     canDown: Boolean,
-    onName: (String) -> Unit,
+    isLast: Boolean,
+    atCapacity: Boolean,
+    onValue: (TextFieldValue) -> Unit,
+    onSelectAll: () -> Unit,
+    onNext: () -> Unit,
+    onDone: () -> Unit,
     onUp: () -> Unit,
     onDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    var selectGeneration by remember { mutableIntStateOf(0) }
+    val finishOnKeyboard = isLast && atCapacity
+    LaunchedEffect(selectGeneration) {
+        if (selectGeneration == 0) return@LaunchedEffect
+        delay(80)
+        onSelectAll()
+    }
     Column {
         OutlinedTextField(
-            value = name,
-            onValueChange = onName,
+            value = value,
+            onValueChange = onValue,
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(focus)
+                .onFocusChanged { state ->
+                    if (state.isFocused) selectGeneration += 1
+                }
                 .testTag("player_name_$index"),
             singleLine = true,
-            label = { Text("Seat ${index + 1}") },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            label = { Text("Seat ${index + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            keyboardOptions = KeyboardOptions(
+                imeAction = if (finishOnKeyboard) ImeAction.Done else ImeAction.Next,
+            ),
+            keyboardActions = KeyboardActions(
+                onNext = { onNext() },
+                onDone = { onDone() },
+            ),
         )
         Row {
             TextButton(onClick = onUp, enabled = canUp) { Text("Up") }

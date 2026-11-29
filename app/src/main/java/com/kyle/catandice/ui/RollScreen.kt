@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,7 +50,6 @@ import com.kyle.catandice.DieRoll
 import com.kyle.catandice.GameState
 import com.kyle.catandice.Seat
 import com.kyle.catandice.currentSeat
-import com.kyle.catandice.nextSeat
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
@@ -121,7 +117,7 @@ fun RollScreen(
                 .semantics { contentDescription = "Roll the dice" }
                 .testTag("dice_area"),
         ) {
-            val diceSize = minOf(120.dp, maxWidth * 0.38f, maxHeight * 0.38f).coerceAtLeast(84.dp)
+            val diceSize = minOf(136.dp, maxWidth * 0.40f, maxHeight * 0.46f).coerceAtLeast(88.dp)
             Column(
                 Modifier
                     .align(Alignment.Center)
@@ -152,28 +148,8 @@ fun RollScreen(
 
         if (state.count > 0) {
             RecentStrip(state = state, onUndo = onUndo)
-            Spacer(Modifier.height(14.dp))
         }
-        Button(
-            onClick = onRoll,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp)
-                .testTag("roll_button"),
-            shape = RoundedCornerShape(22.dp),
-            contentPadding = PaddingValues(horizontal = 24.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 2.dp,
-                pressedElevation = 0.dp,
-            ),
-        ) {
-            Text("Roll", style = MaterialTheme.typography.titleLarge)
-        }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -273,71 +249,58 @@ private fun TurnBanner(state: GameState, onEditPlayers: () -> Unit) {
         }
         return
     }
-    val following = state.nextSeat()
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = if (state.turnClaimed) "This turn" else "Up next",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = seat.name,
-            fontFamily = FrauncesFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 32.sp,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            modifier = Modifier
-                .testTag("turn_label")
-                .semantics {
-                    contentDescription = if (state.turnClaimed) {
-                        "${seat.name}'s turn"
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(state.seats, key = { it.id }) { person ->
+                val selected = person.id == seat.id
+                SeatChip(
+                    seat = person,
+                    selected = selected,
+                    modifier = if (selected) {
+                        Modifier
+                            .testTag("turn_label")
+                            .semantics {
+                                contentDescription = "${person.name}'s turn"
+                            }
                     } else {
-                        "${seat.name} to roll"
-                    }
-                },
-        )
-        if (following != null) {
-            Text(
-                "Next · ${following.name}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                        Modifier
+                    },
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.seats, key = { it.id }) { person ->
-                    SeatChip(person, selected = person.id == seat.id)
-                }
-            }
-            TextButton(
-                onClick = onEditPlayers,
-                modifier = Modifier.testTag("edit_players"),
-            ) {
-                Text("Edit")
-            }
+        TextButton(
+            onClick = onEditPlayers,
+            modifier = Modifier.testTag("edit_players"),
+        ) {
+            Text("Edit")
         }
     }
 }
 
 @Composable
-private fun SeatChip(seat: Seat, selected: Boolean) {
+private fun SeatChip(seat: Seat, selected: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Box(
-        Modifier
-            .height(32.dp)
+        modifier
+            .height(52.dp)
             .shadow(if (selected) 0.dp else 1.dp, shape)
             .background(bg, shape)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(seat.name, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(
+            seat.name,
+            color = fg,
+            fontFamily = JakartaFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 18.sp,
+            maxLines = 1,
+        )
     }
 }
 
