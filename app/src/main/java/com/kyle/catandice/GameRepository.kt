@@ -2,18 +2,25 @@ package com.kyle.catandice
 
 import android.content.Context
 
-/** Current-game history. Survives process death and relaunch; cleared on a new game. */
+/** Current game and the archive of finished games. Both survive a restart. */
 class GameRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun load(): List<DieRoll> = GameCodec.decode(prefs.getString(KEY, "").orEmpty())
+    fun loadState(): GameState = GameCodec.decode(prefs.getString(STATE, "").orEmpty())
 
-    fun save(rolls: List<DieRoll>) {
-        prefs.edit().putString(KEY, GameCodec.encode(rolls)).commit()
+    fun saveState(state: GameState) {
+        prefs.edit().putString(STATE, GameCodec.encode(state)).commit()
+    }
+
+    fun loadArchive(): List<SavedGame> = ArchiveCodec.decode(prefs.getString(ARCHIVE, "").orEmpty())
+
+    fun saveArchive(games: List<SavedGame>) {
+        prefs.edit().putString(ARCHIVE, ArchiveCodec.encode(games)).commit()
     }
 
     private companion object {
         const val PREFS = "catan_game"
-        const val KEY = "rolls"
+        const val STATE = "rolls"
+        const val ARCHIVE = "archive"
     }
 }

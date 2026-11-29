@@ -10,21 +10,21 @@ import org.junit.Test
 class GameTest {
     @Test
     fun codecRoundTripsAndRejectsCorruptHistory() {
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode(""))
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode("1:"))
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode("nope"))
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode("2:1,2"))
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode("1:1,7"))
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode("1:0,1"))
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode("1:1,2;3"))
-        assertEquals(emptyList<DieRoll>(), GameCodec.decode("1:1,2;3,4x"))
+        assertEquals(GameState(), GameCodec.decode(""))
+        assertEquals(GameState(), GameCodec.decode("nope"))
+        assertTrue(GameCodec.decode("1:").rolls.isEmpty())
+        assertTrue(GameCodec.decode("2:1,2").rolls.isEmpty())
+        assertTrue(GameCodec.decode("1:1,7").rolls.isEmpty())
+        assertTrue(GameCodec.decode("1:0,1").rolls.isEmpty())
+        assertTrue(GameCodec.decode("1:1,2;3").rolls.isEmpty())
+        assertTrue(GameCodec.decode("1:1,2;3,4x").rolls.isEmpty())
 
         val rolls = List(80) { DiceRoller(SecureRandom()).roll() }
-        assertEquals(rolls, GameCodec.decode(GameCodec.encode(rolls)))
-        assertEquals("1:", GameCodec.encode(emptyList()))
+        val state = GameState(rolls = rolls)
+        assertEquals(rolls, GameCodec.decode(GameCodec.encode(state)).rolls)
         assertEquals(
             listOf(DieRoll(3, 4), DieRoll(6, 1)),
-            GameCodec.decode("1:3,4;6,1"),
+            GameCodec.decode("1:3,4;6,1").rolls,
         )
     }
 
@@ -54,7 +54,7 @@ class GameTest {
         time += 100
         assertTrue(controller.roll())
         assertEquals(1, controller.state.count)
-        controller.newGame()
+        controller.clearRolls()
         assertTrue(controller.state.rolls.isEmpty())
         assertEquals(0, controller.animationNonce)
     }
@@ -73,13 +73,15 @@ class GameTest {
         assertEquals(1, controller.state.count)
         time += 500
         assertTrue(controller.roll())
-        assertEquals(DieRoll(1, 2), controller.state.rolls[0])
-        assertEquals(DieRoll(3, 4), controller.state.rolls[1])
+        assertEquals(1, controller.state.rolls[0].first)
+        assertEquals(2, controller.state.rolls[0].second)
+        assertEquals(3, controller.state.rolls[1].first)
+        assertEquals(4, controller.state.rolls[1].second)
         assertEquals(2, controller.animationNonce)
     }
 }
 
-private class ScriptedInts(values: List<Int>) : java.util.Random() {
+internal class ScriptedInts(values: List<Int>) : java.util.Random() {
     private val pending = ArrayDeque(values)
 
     override fun nextInt(bound: Int): Int {

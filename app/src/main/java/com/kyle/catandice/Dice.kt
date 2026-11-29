@@ -21,7 +21,12 @@ class DiceRoller(
     }
 }
 
-data class DieRoll(val first: Int, val second: Int) {
+data class DieRoll(
+    val first: Int,
+    val second: Int,
+    val atMillis: Long = 0L,
+    val playerId: Long? = null,
+) {
     init {
         require(first in 1..6) { "first die out of range: $first" }
         require(second in 1..6) { "second die out of range: $second" }

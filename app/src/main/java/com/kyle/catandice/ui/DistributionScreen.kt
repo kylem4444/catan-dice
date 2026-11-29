@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyle.catandice.GameState
 import com.kyle.catandice.TotalStat
+import com.kyle.catandice.formatDuration
+import com.kyle.catandice.nameFor
+import com.kyle.catandice.recordedDuration
 import java.util.Locale
 import kotlin.math.max
 
@@ -92,6 +96,12 @@ fun DistributionScreen(
                 modifier = Modifier.padding(bottom = 10.dp),
             )
         }
+        Text(
+            "Dice time ${formatDuration(recordedDuration(state.rolls))} · first roll to last roll",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             "Filled bars are this game. Pale bars are fair dice: rolls × that total’s share of 36.",
@@ -119,7 +129,7 @@ fun DistributionScreen(
         }
         val recent = state.rolls.takeLast(12).asReversed()
         recent.forEachIndexed { index, roll ->
-            HistoryRow(roll.first, roll.second, roll.total)
+            HistoryRow(roll.first, roll.second, roll.total, state.nameFor(roll.playerId))
             if (index < recent.lastIndex) {
                 Box(
                     Modifier
@@ -154,7 +164,7 @@ private fun LegendSwatch(color: Color, label: String) {
 }
 
 @Composable
-private fun DistributionChart(stats: List<TotalStat>) {
+fun DistributionChart(stats: List<TotalStat>) {
     val maxValue = stats.maxOf { max(it.count.toDouble(), it.expected) }.coerceAtLeast(1.0)
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         stats.forEach { stat ->
@@ -259,7 +269,7 @@ private fun DistributionRow(stat: TotalStat, maxValue: Double) {
 }
 
 @Composable
-private fun HistoryRow(first: Int, second: Int, total: Int) {
+private fun HistoryRow(first: Int, second: Int, total: Int, player: String?) {
     val robber = total == 7
     Row(
         Modifier
@@ -267,6 +277,16 @@ private fun HistoryRow(first: Int, second: Int, total: Int) {
             .height(46.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (player != null) {
+            Text(
+                player,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.widthIn(max = 120.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         Text(
             "$first  +  $second",
             style = MaterialTheme.typography.bodyLarge,

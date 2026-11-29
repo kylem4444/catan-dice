@@ -1,0 +1,112 @@
+package com.kyle.catandice
+
+/** One finished game. Dice time is the first roll to the last roll. */
+data class SavedGame(
+    val id: Long,
+    val endedAtMillis: Long,
+    val durationMillis: Long,
+    val playerNames: List<String>,
+    val winnerName: String?,
+    val notes: String,
+    val rolls: List<DieRoll>,
+)
+
+data class LeaderboardRow(
+    val name: String,
+    val wins: Int,
+    val games: Int,
+)
+
+fun leaderboard(games: List<SavedGame>): List<LeaderboardRow> {
+    data class Acc(var name: String, var wins: Int = 0, var games: Int = 0)
+    val rows = LinkedHashMap<String, Acc>()
+    for (game in games.asReversed()) {
+        val seated = LinkedHashSet<String>()
+        for (raw in game.playerNames) {
+            val key = raw.boardKey()
+            if (key.isEmpty() || !seated.add(key)) continue
+            val acc = rows.getOrPut(key) { Acc(raw.trim()) }
+            acc.games += 1
+            acc.name = raw.trim()
+        }
+        val winner = game.winnerName?.trim().orEmpty()
+        val winnerKey = winner.boardKey()
+        if (winnerKey.isEmpty()) continue
+        val acc = rows.getOrPut(winnerKey) { Acc(winner) }
+        acc.wins += 1
+        acc.name = winner
+        if (winnerKey !in seated) acc.games += 1
+    }
+    return rows.values
+        .map { LeaderboardRow(it.name, it.wins, it.games) }
+        .sortedWith(
+            compareByDescending<LeaderboardRow> { it.wins }
+                .thenByDescending { it.games }
+                .thenBy { it.name.lowercase() },
+        )
+}
+
+private fun String.boardKey(): String = trim().lowercase()
+
+private const val RECORD = "\u001e"
+private const val FIELD = "\u001f"
+private const val NAME = "\u001d"
+
+object ArchiveCodec {
+    fun encode(games: List<SavedGame>): String =
+        games.joinToString(RECORD) { game ->
+            listOf(
+                game.id.toString(),
+                game.endedAtMillis.toString(),
+                game.durationMillis.toString(),
+                game.winnerName.orEmpty().flat(),
+                game.notes.flat(),
+                game.playerNames.joinToString(NAME) { it.flat() },
+                game.rolls.joinToString(";") { roll ->
+                    "${roll.first},${roll.second},${roll.atMillis},${roll.playerId ?: "-"}"
+                },
+            ).joinToString(FIELD)
+        }
+
+    fun decode(raw: String): List<SavedGame> {
+        if (raw.isEmpty()) return emptyList()
+        val games = ArrayList<SavedGame>()
+        for (record in raw.split(RECORD)) {
+            if (record.isEmpty()) continue
+            val fields = record.split(FIELD)
+            if (fields.size != 7) return emptyList()
+            val id = fields[0].toLongOrNull() ?: return emptyList()
+            val ended = fields[1].toLongOrNull() ?: return emptyList()
+            val duration = fields[2].toLongOrNull() ?: return emptyList()
+            val winner = fields[3].ifEmpty { null }
+            val notes = fields[4]
+            val names = if (fields[5].isEmpty()) emptyList() else fields[5].split(NAME)
+            val rolls = ArrayList<DieRoll>()
+            if (fields[6].isNotEmpty()) {
+                for (token in fields[6].split(';')) {
+                    val parts = token.split(',')
+                    if (parts.size != 4) return emptyList()
+                    val first = parts[0].toIntOrNull() ?: return emptyList()
+                    val second = parts[1].toIntOrNull() ?: return emptyList()
+                    val at = parts[2].toLongOrNull() ?: return emptyList()
+                    val player = if (parts[3] == "-") null else parts[3].toLongOrNull() ?: return emptyList()
+                    if (first !in 1..6 || second !in 1..6) return emptyList()
+                    rolls += DieRoll(first, second, at, player)
+                }
+            }
+            games += SavedGame(
+                id = id,
+                endedAtMillis = ended,
+                durationMillis = duration.coerceAtLeast(0L),
+                playerNames = names,
+                winnerName = winner,
+                notes = notes,
+                rolls = rolls,
+            )
+        }
+        return games
+    }
+}
+
+private fun String.flat(): String =
+    replace(RECORD, " ").replace(FIELD, " ").replace(NAME, " ")

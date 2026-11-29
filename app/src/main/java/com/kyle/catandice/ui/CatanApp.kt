@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,16 +23,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,9 +43,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,19 +53,43 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyle.catandice.GameViewModel
+import com.kyle.catandice.elapsedSinceFirstRoll
+import com.kyle.catandice.formatDuration
+import com.kyle.catandice.isRecordedClock
+import kotlinx.coroutines.delay
 
-private enum class Screen { Roll, Distribution }
+private const val PAGE_ROLL = 0
+private const val PAGE_TOTALS = 1
+private const val PAGE_GAMES = 2
 
 @Composable
 fun CatanApp(viewModel: GameViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val nonce by viewModel.rollNonce.collectAsStateWithLifecycle()
-    var showDistribution by rememberSaveable { mutableStateOf(false) }
-    var confirmNewGame by rememberSaveable { mutableStateOf(false) }
-    val screen = if (showDistribution) Screen.Distribution else Screen.Roll
+    val archive by viewModel.archive.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableIntStateOf(PAGE_ROLL) }
+    var editingPlayers by rememberSaveable { mutableStateOf(false) }
+    var endingGame by rememberSaveable { mutableStateOf(false) }
+    var openGameId by rememberSaveable { mutableLongStateOf(-1L) }
+    val clockRunning = state.rolls.any { it.atMillis.isRecordedClock() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(clockRunning, state.rolls.size) {
+        if (!clockRunning) return@LaunchedEffect
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
 
-    BackHandler(enabled = showDistribution) {
-        showDistribution = false
+    BackHandler(
+        enabled = editingPlayers || endingGame || openGameId >= 0L || page != PAGE_ROLL,
+    ) {
+        when {
+            editingPlayers -> editingPlayers = false
+            endingGame -> endingGame = false
+            openGameId >= 0L -> openGameId = -1L
+            else -> page = PAGE_ROLL
+        }
     }
 
     Box(
@@ -87,31 +114,39 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                     Spacer(Modifier.height(8.dp))
                     Header(
                         count = state.count,
-                        onNewGame = { confirmNewGame = true },
+                        elapsed = if (clockRunning) elapsedSinceFirstRoll(state.rolls, now) else null,
+                        onEndGame = { endingGame = true },
                     )
                     Spacer(Modifier.height(16.dp))
-                    ModeSwitch(
-                        screen = screen,
-                        onSelect = { showDistribution = it == Screen.Distribution },
-                    )
+                    ModeSwitch(page = page, onSelect = { page = it })
                     Spacer(Modifier.height(8.dp))
                     Crossfade(
-                        targetState = screen,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        targetState = page,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                         animationSpec = tween(220),
                         label = "mode",
                     ) { target ->
                         when (target) {
-                            Screen.Roll -> RollScreen(
+                            PAGE_TOTALS -> DistributionScreen(
+                                state = state,
+                                onUndo = viewModel::undo,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            PAGE_GAMES -> GamesScreen(
+                                games = archive,
+                                openGameId = openGameId,
+                                onOpen = { openGameId = it },
+                                onClose = { openGameId = -1L },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            else -> RollScreen(
                                 state = state,
                                 nonce = nonce,
                                 onRoll = viewModel::roll,
                                 onUndo = viewModel::undo,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Screen.Distribution -> DistributionScreen(
-                                state = state,
-                                onUndo = viewModel::undo,
+                                onEditPlayers = { editingPlayers = true },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -119,49 +154,45 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                 }
             }
         }
-    }
-
-    if (confirmNewGame) {
-        AlertDialog(
-            onDismissRequest = { confirmNewGame = false },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text("Start a new game?", style = MaterialTheme.typography.headlineMedium)
-            },
-            text = {
-                Text(
-                    "This clears every roll from the current game. The count starts over at zero.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.newGame()
-                        confirmNewGame = false
-                        showDistribution = false
-                    },
-                    modifier = Modifier.testTag("confirm_new_game"),
-                ) {
-                    Text("New game", color = MaterialTheme.colorScheme.tertiary)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmNewGame = false },
-                    modifier = Modifier.testTag("cancel_new_game"),
-                ) {
-                    Text("Cancel")
-                }
-            },
-        )
+        if (editingPlayers) {
+            PlayersSheet(
+                state = state,
+                onDismiss = { editingPlayers = false },
+                onSave = { seats, nextId ->
+                    viewModel.replaceSeats(seats, nextId)
+                    editingPlayers = false
+                },
+            )
+        }
+        if (endingGame) {
+            EndGameSheet(
+                state = state,
+                now = now,
+                onDismiss = { endingGame = false },
+                onSave = { winner, notes ->
+                    viewModel.finishGame(winner, notes)
+                    endingGame = false
+                    page = PAGE_GAMES
+                    openGameId = -1L
+                },
+                onDiscard = {
+                    viewModel.discardGame()
+                    endingGame = false
+                    page = PAGE_ROLL
+                },
+            )
+        }
     }
 }
 
 @Composable
-private fun Header(count: Int, onNewGame: () -> Unit) {
+private fun Header(count: Int, elapsed: Long?, onEndGame: () -> Unit) {
+    val rolls = when (count) {
+        0 -> "No rolls yet"
+        1 -> "1 roll"
+        else -> "$count rolls"
+    }
+    val subtitle = if (elapsed == null) rolls else "$rolls  ·  ${formatDuration(elapsed)}"
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -173,11 +204,7 @@ private fun Header(count: Int, onNewGame: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = when (count) {
-                    0 -> "No rolls yet"
-                    1 -> "1 roll"
-                    else -> "$count rolls"
-                },
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -186,17 +213,18 @@ private fun Header(count: Int, onNewGame: () -> Unit) {
             )
         }
         TextButton(
-            onClick = onNewGame,
+            onClick = onEndGame,
             enabled = count > 0,
-            modifier = Modifier.testTag("new_game"),
+            modifier = Modifier.testTag("end_game"),
         ) {
-            Text("New game")
+            Text("End game")
         }
     }
 }
 
 @Composable
-private fun ModeSwitch(screen: Screen, onSelect: (Screen) -> Unit) {
+private fun ModeSwitch(page: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf("Roll" to "tab_roll", "Totals" to "tab_distribution", "Games" to "tab_games")
     val shape = RoundedCornerShape(16.dp)
     BoxWithConstraints(
         Modifier
@@ -206,9 +234,9 @@ private fun ModeSwitch(screen: Screen, onSelect: (Screen) -> Unit) {
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
             .padding(4.dp),
     ) {
-        val pillWidth = maxWidth / 2
+        val pillWidth = maxWidth / labels.size
         val offset by animateDpAsState(
-            targetValue = if (screen == Screen.Roll) 0.dp else pillWidth,
+            targetValue = pillWidth * page.coerceIn(0, labels.lastIndex),
             animationSpec = tween(220),
             label = "pill",
         )
@@ -221,20 +249,15 @@ private fun ModeSwitch(screen: Screen, onSelect: (Screen) -> Unit) {
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp)),
         )
         Row(Modifier.fillMaxSize()) {
-            ModeLabel(
-                text = "Roll",
-                selected = screen == Screen.Roll,
-                tag = "tab_roll",
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(Screen.Roll) },
-            )
-            ModeLabel(
-                text = "Distribution",
-                selected = screen == Screen.Distribution,
-                tag = "tab_distribution",
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(Screen.Distribution) },
-            )
+            labels.forEachIndexed { index, (label, tag) ->
+                ModeLabel(
+                    text = label,
+                    selected = page == index,
+                    tag = tag,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(index) },
+                )
+            }
         }
     }
 }
@@ -264,6 +287,7 @@ private fun ModeLabel(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
+            maxLines = 1,
         )
     }
 }

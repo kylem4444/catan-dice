@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyle.catandice.DieRoll
 import com.kyle.catandice.GameState
+import com.kyle.catandice.Seat
+import com.kyle.catandice.currentSeat
+import com.kyle.catandice.nextSeat
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
@@ -60,6 +63,7 @@ fun RollScreen(
     nonce: Int,
     onRoll: () -> Unit,
     onUndo: () -> Unit,
+    onEditPlayers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var display by remember { mutableStateOf(state.last) }
@@ -103,6 +107,8 @@ fun RollScreen(
     val robber = !animating && display?.total == 7
 
     Column(modifier.fillMaxSize()) {
+        TurnBanner(state = state, onEditPlayers = onEditPlayers)
+        Spacer(Modifier.height(8.dp))
         BoxWithConstraints(
             Modifier
                 .weight(1f)
@@ -115,7 +121,7 @@ fun RollScreen(
                 .semantics { contentDescription = "Roll the dice" }
                 .testTag("dice_area"),
         ) {
-            val diceSize = minOf(132.dp, maxWidth * 0.40f, maxHeight * 0.42f).coerceAtLeast(88.dp)
+            val diceSize = minOf(120.dp, maxWidth * 0.38f, maxHeight * 0.38f).coerceAtLeast(84.dp)
             Column(
                 Modifier
                     .align(Alignment.Center)
@@ -250,6 +256,88 @@ private fun RecentStrip(state: GameState, onUndo: () -> Unit) {
         items(state.rolls.takeLast(14).asReversed()) { roll ->
             TotalChip(roll.total)
         }
+    }
+}
+
+@Composable
+private fun TurnBanner(state: GameState, onEditPlayers: () -> Unit) {
+    val seat = state.currentSeat()
+    if (seat == null) {
+        TextButton(
+            onClick = onEditPlayers,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("edit_players"),
+        ) {
+            Text("Set player order")
+        }
+        return
+    }
+    val following = state.nextSeat()
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = if (state.turnClaimed) "This turn" else "Up next",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = seat.name,
+            fontFamily = FrauncesFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 32.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            modifier = Modifier
+                .testTag("turn_label")
+                .semantics {
+                    contentDescription = if (state.turnClaimed) {
+                        "${seat.name}'s turn"
+                    } else {
+                        "${seat.name} to roll"
+                    }
+                },
+        )
+        if (following != null) {
+            Text(
+                "Next · ${following.name}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(state.seats, key = { it.id }) { person ->
+                    SeatChip(person, selected = person.id == seat.id)
+                }
+            }
+            TextButton(
+                onClick = onEditPlayers,
+                modifier = Modifier.testTag("edit_players"),
+            ) {
+                Text("Edit")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeatChip(seat: Seat, selected: Boolean) {
+    val shape = RoundedCornerShape(50)
+    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Box(
+        Modifier
+            .height(32.dp)
+            .shadow(if (selected) 0.dp else 1.dp, shape)
+            .background(bg, shape)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(seat.name, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

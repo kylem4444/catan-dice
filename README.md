@@ -16,9 +16,12 @@ The signed APK in this repository is the release build.
 
 - Tap **Roll**, or tap the dice.
 - The total is the sum of the two dice. A **7** is marked as the robber.
-- **Distribution** charts totals 2 through 12 for this game. Filled bars are what you rolled. Pale bars are the fair count: rolls × that total’s share of 36 (7 is 6/36, 2 and 12 are 1/36).
-- **Undo** removes the last roll. **New game** clears the game after you confirm.
-- Rolls are saved on the device and restored when you reopen the app.
+- **Set player order** any time. The top name goes first. Opening rolls can happen before you know the order. Once the order is set, the name on screen is whose turn it is. It changes when the next person taps Roll, and it stays until the person after that taps.
+- The header clock runs from the first roll. The time saved with a finished game is only the span from the first roll to the last roll.
+- **Totals** charts 2 through 12 for this game. Filled bars are what you rolled. Pale bars are the fair count: rolls × that total’s share of 36 (7 is 6/36, 2 and 12 are 1/36).
+- **Undo** removes the last roll and gives the turn back.
+- **End game** saves the rolls, that dice time, notes, and the winner, then starts the next game with the same seating. The **Games** tab keeps the leaderboard and every saved game.
+- The current game is restored when you reopen the app.
 
 ## Fair dice
 
