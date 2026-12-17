@@ -68,12 +68,21 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val nonce by viewModel.rollNonce.collectAsStateWithLifecycle()
     val archive by viewModel.archive.collectAsStateWithLifecycle()
+    val speedSettings by viewModel.speed.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableIntStateOf(PAGE_ROLL) }
     var editingPlayers by rememberSaveable { mutableStateOf(false) }
     var endingGame by rememberSaveable { mutableStateOf(false) }
     var confirmUndo by rememberSaveable { mutableStateOf(false) }
     var openGameId by rememberSaveable { mutableLongStateOf(-1L) }
     val clockRunning = state.rolls.any { it.atMillis.isRecordedClock() }
+    val speedClock = rememberSpeedClock(
+        enabled = speedSettings.enabled,
+        seconds = speedSettings.seconds,
+        autoRoll = speedSettings.autoRoll,
+        hold = page != PAGE_ROLL || editingPlayers || endingGame || confirmUndo,
+        rollNonce = nonce,
+        onAutoRoll = viewModel::roll,
+    )
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(clockRunning, state.rolls.size) {
         if (!clockRunning) return@LaunchedEffect
@@ -155,6 +164,17 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                                 onRoll = viewModel::roll,
                                 onUndo = { confirmUndo = true },
                                 onEditPlayers = { editingPlayers = true },
+                                speed = speedClock,
+                                speedEnabled = speedSettings.enabled,
+                                turnSeconds = speedSettings.seconds,
+                                autoRoll = speedSettings.autoRoll,
+                                onToggleSpeed = {
+                                    viewModel.updateSpeed(speedSettings.copy(enabled = !speedSettings.enabled))
+                                },
+                                onChangeSeconds = { viewModel.updateSpeed(speedSettings.copy(seconds = it)) },
+                                onToggleAutoRoll = {
+                                    viewModel.updateSpeed(speedSettings.copy(autoRoll = !speedSettings.autoRoll))
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

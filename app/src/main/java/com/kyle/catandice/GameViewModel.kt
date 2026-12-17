@@ -19,10 +19,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(controller.state)
     private val _nonce = MutableStateFlow(controller.animationNonce)
     private val _archive = MutableStateFlow(repository.loadArchive())
+    private val _speed = MutableStateFlow(repository.loadSpeed())
 
     val state: StateFlow<GameState> = _state.asStateFlow()
     val rollNonce: StateFlow<Int> = _nonce.asStateFlow()
     val archive: StateFlow<List<SavedGame>> = _archive.asStateFlow()
+    val speed: StateFlow<SpeedSettings> = _speed.asStateFlow()
+
+    fun updateSpeed(settings: SpeedSettings) {
+        val clean = settings.copy(seconds = coerceTurnSeconds(settings.seconds))
+        _speed.value = clean
+        repository.saveSpeed(clean)
+    }
 
     fun roll() {
         if (!controller.roll()) return

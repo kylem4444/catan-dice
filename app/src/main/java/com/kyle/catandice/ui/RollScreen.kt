@@ -68,6 +68,13 @@ fun RollScreen(
     onRoll: () -> Unit,
     onUndo: () -> Unit,
     onEditPlayers: () -> Unit,
+    speed: SpeedClock,
+    speedEnabled: Boolean,
+    turnSeconds: Int,
+    autoRoll: Boolean,
+    onToggleSpeed: () -> Unit,
+    onChangeSeconds: (Int) -> Unit,
+    onToggleAutoRoll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var display by remember { mutableStateOf(state.last) }
@@ -112,6 +119,16 @@ fun RollScreen(
 
     Column(modifier.fillMaxSize()) {
         TurnBanner(state = state, onEditPlayers = onEditPlayers)
+        Spacer(Modifier.height(8.dp))
+        SpeedBar(
+            clock = speed,
+            enabled = speedEnabled,
+            seconds = turnSeconds,
+            autoRoll = autoRoll,
+            onToggle = onToggleSpeed,
+            onChangeSeconds = onChangeSeconds,
+            onToggleAutoRoll = onToggleAutoRoll,
+        )
         Spacer(Modifier.height(8.dp))
         BoxWithConstraints(
             Modifier
@@ -293,6 +310,67 @@ private fun TurnBanner(state: GameState, onEditPlayers: () -> Unit) {
             Text("Edit")
         }
     }
+}
+
+@Composable
+private fun SpeedBar(
+    clock: SpeedClock,
+    enabled: Boolean,
+    seconds: Int,
+    autoRoll: Boolean,
+    onToggle: () -> Unit,
+    onChangeSeconds: (Int) -> Unit,
+    onToggleAutoRoll: () -> Unit,
+) {
+    val urgent = enabled && !clock.paused && clock.remainingMs <= 5_000L
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onToggle, modifier = Modifier.testTag("speed_toggle")) {
+                Text(if (enabled) "Speed on" else "Speed")
+            }
+            if (enabled) {
+                Text(
+                    text = formatSpeedClock(clock.remainingMs),
+                    fontFamily = FrauncesFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 36.sp,
+                    color = when {
+                        clock.paused -> MaterialTheme.colorScheme.onSurfaceVariant
+                        urgent -> MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.onBackground
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("speed_clock"),
+                    textAlign = TextAlign.Center,
+                )
+                TextButton(onClick = clock.togglePause, modifier = Modifier.testTag("speed_pause")) {
+                    Text(if (clock.paused) "Resume" else "Pause")
+                }
+            }
+        }
+        if (enabled) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onChangeSeconds(seconds - 5) }) { Text("−5s") }
+                Text(
+                    "${seconds}s each turn",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                )
+                TextButton(onClick = { onChangeSeconds(seconds + 5) }) { Text("+5s") }
+                TextButton(onClick = onToggleAutoRoll, modifier = Modifier.testTag("speed_auto")) {
+                    Text(if (autoRoll) "Auto-roll" else "No auto")
+                }
+            }
+        }
+    }
+}
+
+private fun formatSpeedClock(ms: Long): String {
+    val total = ((ms + 999) / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(total / 60, total % 60)
 }
 
 private fun Modifier.fadeIntoEdit(): Modifier =

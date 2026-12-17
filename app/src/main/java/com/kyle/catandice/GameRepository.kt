@@ -14,6 +14,12 @@ class GameRepository(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val photoRoot = File(appContext.filesDir, "game-photos")
 
+    fun loadSpeed(): SpeedSettings = SpeedSettings.decode(prefs.getString(SPEED, "").orEmpty())
+
+    fun saveSpeed(settings: SpeedSettings) {
+        prefs.edit().putString(SPEED, settings.encode()).commit()
+    }
+
     fun loadState(): GameState = GameCodec.decode(prefs.getString(STATE, "").orEmpty())
 
     fun saveState(state: GameState) {
@@ -70,6 +76,7 @@ class GameRepository(context: Context) {
         const val PREFS = "catan_game"
         const val STATE = "rolls"
         const val ARCHIVE = "archive"
+        const val SPEED = "speed"
         const val MAX_GAME_PHOTOS = 8
 
         fun scaleDown(source: Bitmap, maxSide: Int): Bitmap {

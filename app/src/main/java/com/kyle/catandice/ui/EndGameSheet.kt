@@ -1,7 +1,9 @@
 package com.kyle.catandice.ui
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.content.FileProvider
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -39,11 +41,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.kyle.catandice.GameState
 import com.kyle.catandice.elapsedSinceFirstRoll
 import com.kyle.catandice.formatDuration
@@ -64,6 +70,14 @@ fun EndGameSheet(
     var typedWinner by remember { mutableStateOf("") }
     var confirmDiscard by remember { mutableStateOf(false) }
     var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var cameraNote by remember { mutableStateOf<String?>(null) }
+    var zoomUri by remember { mutableStateOf<Uri?>(null) }
+    val context = LocalContext.current
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val shot = cameraUri
+        if (saved && shot != null) photos = (photos + shot).distinct().take(8)
+    }
     val pickPhotos = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8),
     ) { picked ->
@@ -206,7 +220,9 @@ fun EndGameSheet(
                                 PhotoThumb(
                                     source = uri,
                                     contentDescription = "Picture to save with this game",
-                                    modifier = Modifier.size(88.dp),
+                                    modifier = Modifier
+                                        .size(88.dp)
+                                        .clickable { zoomUri = uri },
                                 )
                                 TextButton(
                                     onClick = { photos = photos.filterNot { it == uri } },
@@ -219,12 +235,42 @@ fun EndGameSheet(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                TextButton(
-                    onClick = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    enabled = photos.size < 8,
-                    modifier = Modifier.testTag("add_pictures"),
-                ) {
-                    Text(if (photos.isEmpty()) "Add pictures" else "Add more pictures")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                            val file = File(dir, "shot-${System.currentTimeMillis()}.jpg")
+                            file.createNewFile()
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                            cameraUri = uri
+                            try {
+                                takePicture.launch(uri)
+                                cameraNote = null
+                            } catch (_: ActivityNotFoundException) {
+                                cameraNote = "This phone has no camera app. Choose photo instead."
+                            }
+                        },
+                        enabled = photos.size < 8,
+                        modifier = Modifier.testTag("take_picture"),
+                    ) {
+                        Text(if (photos.isEmpty()) "Take picture" else "Take another")
+                    }
+                    TextButton(
+                        onClick = {
+                            pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        enabled = photos.size < 8,
+                        modifier = Modifier.testTag("add_pictures"),
+                    ) {
+                        Text("Choose photo")
+                    }
+                }
+                cameraNote?.let { note ->
+                    Text(
+                        note,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -281,6 +327,14 @@ fun EndGameSheet(
                 TextButton(onClick = { confirmDiscard = false }) { Text("Cancel") }
             },
         )
+    }
+    zoomUri?.let { uri ->
+        Dialog(
+            onDismissRequest = { zoomUri = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            PhotoViewer(source = uri, onClose = { zoomUri = null })
+        }
     }
 }
 

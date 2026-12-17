@@ -200,6 +200,32 @@ class TableTest {
     }
 
     @Test
+    fun namesCapitalizeOnlyTheFirstLetter() {
+        assertEquals("Kyle", capitalizeName("kyle"))
+        assertEquals("Kyle", capitalizeName("Kyle"))
+        assertEquals("", capitalizeName(""))
+        assertEquals("A", capitalizeName("a"))
+        assertEquals("McKay", capitalizeName("McKay"))
+    }
+
+    @Test
+    fun speedBeepsOnlyOnTheWayDown() {
+        assertEquals(TurnCue.None, turnCue(30, 30))
+        assertEquals(TurnCue.None, turnCue(12, 11))
+        assertEquals(TurnCue.Tick, turnCue(6, 5))
+        assertEquals(TurnCue.Tick, turnCue(4, 3))
+        assertEquals(TurnCue.Warn, turnCue(3, 2))
+        assertEquals(TurnCue.Warn, turnCue(2, 1))
+        assertEquals(TurnCue.Done, turnCue(1, 0))
+        assertEquals(TurnCue.None, turnCue(0, 0))
+        assertEquals(SpeedSettings(), SpeedSettings.decode(""))
+        assertEquals(
+            SpeedSettings(enabled = true, seconds = 45, autoRoll = false),
+            SpeedSettings.decode(SpeedSettings(enabled = true, seconds = 45, autoRoll = false).encode()),
+        )
+    }
+
+    @Test
     fun turnPillsStartWithWhoeverIsUp() {
         val seats = listOf(Seat(1, "A"), Seat(2, "B"), Seat(3, "C"), Seat(4, "D"), Seat(5, "E"), Seat(6, "F"))
         val state = GameState(seats = seats, activeSeat = 4, turnClaimed = true)

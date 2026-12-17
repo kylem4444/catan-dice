@@ -89,6 +89,50 @@ fun sanitizeSeats(seats: List<Seat>): List<Seat> {
 
 const val MAX_SEATS = 8
 
+/** Capitalizes only the first letter, so typing a name does not force the rest. */
+fun capitalizeName(text: String): String {
+    if (text.isEmpty()) return text
+    val first = text[0]
+    if (!first.isLowerCase()) return text
+    return first.titlecase(java.util.Locale.getDefault()) + text.substring(1)
+}
+
+enum class TurnCue { None, Tick, Warn, Done }
+
+/** A cue when the displayed second changes. Five, four, and three tick. Two and one warn. Zero is the final beep. */
+fun turnCue(previousSecond: Int, secondLeft: Int): TurnCue {
+    if (secondLeft == previousSecond || secondLeft < 0) return TurnCue.None
+    return when (secondLeft) {
+        5, 4, 3 -> TurnCue.Tick
+        2, 1 -> TurnCue.Warn
+        0 -> TurnCue.Done
+        else -> TurnCue.None
+    }
+}
+
+fun coerceTurnSeconds(seconds: Int): Int = seconds.coerceIn(10, 120)
+
+/** Speed-mode preferences. Stored apart from games, so they do not touch saved history. */
+data class SpeedSettings(
+    val enabled: Boolean = false,
+    val seconds: Int = 30,
+    val autoRoll: Boolean = true,
+) {
+    fun encode(): String = "1|${if (enabled) 1 else 0}|${coerceTurnSeconds(seconds)}|${if (autoRoll) 1 else 0}"
+
+    companion object {
+        fun decode(raw: String): SpeedSettings {
+            val parts = raw.split('|')
+            if (parts.size != 4 || parts[0] != "1") return SpeedSettings()
+            return SpeedSettings(
+                enabled = parts[1] == "1",
+                seconds = parts[2].toIntOrNull()?.let(::coerceTurnSeconds) ?: 30,
+                autoRoll = parts[3] != "0",
+            )
+        }
+    }
+}
+
 /**
  * Current game, oldest roll first.
  *

@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -332,6 +334,7 @@ private fun SavedGameDetail(
     modifier: Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var zoomPath by remember { mutableStateOf<String?>(null) }
     val ink = MaterialTheme.colorScheme.onSurface
     Column(
         modifier
@@ -387,7 +390,9 @@ private fun SavedGameDetail(
                     PhotoThumb(
                         source = resolvePhoto(path),
                         contentDescription = "Picture from this game",
-                        modifier = Modifier.size(140.dp),
+                        modifier = Modifier
+                            .size(140.dp)
+                            .clickable { zoomPath = path },
                     )
                 }
             }
@@ -446,6 +451,14 @@ private fun SavedGameDetail(
             Text("Delete game", color = MaterialTheme.colorScheme.tertiary)
         }
         Spacer(Modifier.height(24.dp))
+    }
+    zoomPath?.let { path ->
+        Dialog(
+            onDismissRequest = { zoomPath = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            PhotoViewer(source = resolvePhoto(path), onClose = { zoomPath = null })
+        }
     }
     if (confirmDelete) {
         AlertDialog(

@@ -44,11 +44,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.kyle.catandice.GameState
 import com.kyle.catandice.MAX_SEATS
 import com.kyle.catandice.Seat
+import com.kyle.catandice.capitalizeName
 
 private data class DraftSeat(
     val id: Long,
@@ -163,9 +165,19 @@ fun PlayersSheet(
                             isLast = index == draft.lastIndex,
                             atCapacity = draft.size >= MAX_SEATS,
                             onValue = { updated ->
+                                val named = capitalizeName(updated.text.take(24))
+                                val shift = named.length - updated.text.take(24).length
                                 draft = draft.map { item ->
                                     if (item.id == seat.id) {
-                                        item.copy(value = updated.copy(text = updated.text.take(24)))
+                                        item.copy(
+                                            value = updated.copy(
+                                                text = named,
+                                                selection = TextRange(
+                                                    (updated.selection.start + shift).coerceIn(0, named.length),
+                                                    (updated.selection.end + shift).coerceIn(0, named.length),
+                                                ),
+                                            ),
+                                        )
                                     } else {
                                         item
                                     }
@@ -260,6 +272,7 @@ private fun SeatEditor(
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
             label = { Text("Seat ${index + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
                 imeAction = if (finishOnKeyboard) ImeAction.Done else ImeAction.Next,
             ),
             keyboardActions = KeyboardActions(
