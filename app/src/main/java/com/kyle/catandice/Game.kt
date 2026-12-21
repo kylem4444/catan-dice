@@ -112,23 +112,37 @@ fun turnCue(previousSecond: Int, secondLeft: Int): TurnCue {
 
 fun coerceTurnSeconds(seconds: Int): Int = seconds.coerceIn(10, 120)
 
+fun coerceBuildSeconds(seconds: Int): Int = seconds.coerceIn(5, 60)
+
 /** Speed-mode preferences. Stored apart from games, so they do not touch saved history. */
 data class SpeedSettings(
     val enabled: Boolean = false,
     val seconds: Int = 30,
     val autoRoll: Boolean = true,
+    val buildSeconds: Int = 10,
+    val elevatorMusic: Boolean = true,
 ) {
-    fun encode(): String = "1|${if (enabled) 1 else 0}|${coerceTurnSeconds(seconds)}|${if (autoRoll) 1 else 0}"
+    fun encode(): String =
+        "2|${if (enabled) 1 else 0}|${coerceTurnSeconds(seconds)}|${if (autoRoll) 1 else 0}|${coerceBuildSeconds(buildSeconds)}|${if (elevatorMusic) 1 else 0}"
 
     companion object {
         fun decode(raw: String): SpeedSettings {
             val parts = raw.split('|')
-            if (parts.size != 4 || parts[0] != "1") return SpeedSettings()
-            return SpeedSettings(
-                enabled = parts[1] == "1",
-                seconds = parts[2].toIntOrNull()?.let(::coerceTurnSeconds) ?: 30,
-                autoRoll = parts[3] != "0",
-            )
+            return when {
+                parts.size == 4 && parts[0] == "1" -> SpeedSettings(
+                    enabled = parts[1] == "1",
+                    seconds = parts[2].toIntOrNull()?.let(::coerceTurnSeconds) ?: 30,
+                    autoRoll = parts[3] != "0",
+                )
+                parts.size == 6 && parts[0] == "2" -> SpeedSettings(
+                    enabled = parts[1] == "1",
+                    seconds = parts[2].toIntOrNull()?.let(::coerceTurnSeconds) ?: 30,
+                    autoRoll = parts[3] != "0",
+                    buildSeconds = parts[4].toIntOrNull()?.let(::coerceBuildSeconds) ?: 10,
+                    elevatorMusic = parts[5] != "0",
+                )
+                else -> SpeedSettings()
+            }
         }
     }
 }

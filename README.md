@@ -28,7 +28,8 @@ Install the new APK on top of the copy already on the phone. Do not uninstall Ca
 - Tap the dice to roll. **Undo** asks before it removes the last roll. The name pills keep the current player first, then the people who follow, so a long table still shows who is up. **Edit** changes the order.
 - On **Finish this game**, **Take picture** opens the camera. **Choose photo** uses a picture you already have. Open a saved picture from History and pinch to zoom.
 - New names capitalize the first letter as you type.
-- **Speed** puts a turn clock on the roll page. It starts at 30 seconds. **−5s** and **+5s** change the time for each turn and shift the clock that is already running. The last five seconds beep, then a longer beep at zero, and the clock turns clay-colored. **Auto-roll** rolls when time runs out. **Pause** holds the clock for a real interruption. The clock also holds on Totals, Games, the player sheet, the finish sheet, and the undo confirmation, so looking something up does not burn the turn.
+- **Speed** puts a compact turn clock on the roll page. It defaults to 30 seconds, beeps through the last five seconds, and turns clay-colored as time runs out. Tap the timer or chevron to expand its inline settings (**Turn length**, **Build between**, **Auto-roll**, **Music**, and **Turn off**). **Pause** holds the clock for a real interruption, and the clock also holds on Totals, Games, the player sheet, the finish sheet, and the undo confirmation.
+- **Build next** (shown below the dice when Speed is on) queues a **Build between turns** window (default 10 seconds, adjustable 5–60s). When the current player's turn ends — either at zero or when someone taps the dice early — the app enters the build phase with synthesized lounge elevator music, then auto-rolls into the next player's turn when time is up (or immediately when someone taps **Done building** or the dice).
 - The current game is restored when you reopen the app.
 
 ## Fair dice

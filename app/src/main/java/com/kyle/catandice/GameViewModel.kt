@@ -27,7 +27,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val speed: StateFlow<SpeedSettings> = _speed.asStateFlow()
 
     fun updateSpeed(settings: SpeedSettings) {
-        val clean = settings.copy(seconds = coerceTurnSeconds(settings.seconds))
+        val clean = settings.copy(
+            seconds = coerceTurnSeconds(settings.seconds),
+            buildSeconds = coerceBuildSeconds(settings.buildSeconds),
+        )
         _speed.value = clean
         repository.saveSpeed(clean)
     }

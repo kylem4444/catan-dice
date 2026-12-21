@@ -220,9 +220,18 @@ class TableTest {
         assertEquals(TurnCue.None, turnCue(0, 0))
         assertEquals(SpeedSettings(), SpeedSettings.decode(""))
         assertEquals(
-            SpeedSettings(enabled = true, seconds = 45, autoRoll = false),
-            SpeedSettings.decode(SpeedSettings(enabled = true, seconds = 45, autoRoll = false).encode()),
+            SpeedSettings(enabled = true, seconds = 45, autoRoll = false, buildSeconds = 15, elevatorMusic = false),
+            SpeedSettings.decode(
+                SpeedSettings(enabled = true, seconds = 45, autoRoll = false, buildSeconds = 15, elevatorMusic = false)
+                    .encode(),
+            ),
         )
+        assertEquals(
+            SpeedSettings(enabled = true, seconds = 45, autoRoll = false, buildSeconds = 10, elevatorMusic = true),
+            SpeedSettings.decode("1|1|45|0"),
+        )
+        assertEquals(5, coerceBuildSeconds(0))
+        assertEquals(60, coerceBuildSeconds(99))
     }
 
     @Test

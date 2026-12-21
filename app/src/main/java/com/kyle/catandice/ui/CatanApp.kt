@@ -78,7 +78,9 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
     val speedClock = rememberSpeedClock(
         enabled = speedSettings.enabled,
         seconds = speedSettings.seconds,
+        buildSeconds = speedSettings.buildSeconds,
         autoRoll = speedSettings.autoRoll,
+        elevatorMusic = speedSettings.elevatorMusic,
         hold = page != PAGE_ROLL || editingPlayers || endingGame || confirmUndo,
         rollNonce = nonce,
         onAutoRoll = viewModel::roll,
@@ -161,19 +163,38 @@ fun CatanApp(viewModel: GameViewModel = viewModel()) {
                             else -> RollScreen(
                                 state = state,
                                 nonce = nonce,
-                                onRoll = viewModel::roll,
+                                onRoll = {
+                                    when {
+                                        speedSettings.enabled &&
+                                            speedClock.phase == SpeedPhase.Turn &&
+                                            speedClock.buildQueued -> speedClock.enterBuildPhase()
+                                        speedSettings.enabled &&
+                                            speedClock.phase == SpeedPhase.Build -> speedClock.skipBuild()
+                                        else -> viewModel.roll()
+                                    }
+                                },
                                 onUndo = { confirmUndo = true },
                                 onEditPlayers = { editingPlayers = true },
                                 speed = speedClock,
                                 speedEnabled = speedSettings.enabled,
                                 turnSeconds = speedSettings.seconds,
+                                buildSeconds = speedSettings.buildSeconds,
                                 autoRoll = speedSettings.autoRoll,
+                                elevatorMusic = speedSettings.elevatorMusic,
                                 onToggleSpeed = {
                                     viewModel.updateSpeed(speedSettings.copy(enabled = !speedSettings.enabled))
                                 },
                                 onChangeSeconds = { viewModel.updateSpeed(speedSettings.copy(seconds = it)) },
+                                onChangeBuildSeconds = {
+                                    viewModel.updateSpeed(speedSettings.copy(buildSeconds = it))
+                                },
                                 onToggleAutoRoll = {
                                     viewModel.updateSpeed(speedSettings.copy(autoRoll = !speedSettings.autoRoll))
+                                },
+                                onToggleElevatorMusic = {
+                                    viewModel.updateSpeed(
+                                        speedSettings.copy(elevatorMusic = !speedSettings.elevatorMusic),
+                                    )
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )
